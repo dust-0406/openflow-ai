@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app import database
 from app.services import ai_service
 from fastapi.responses import HTMLResponse
@@ -65,12 +65,39 @@ def home():
             </form>
             <ul id="tasks"></ul>
             <p id="status"></p>
+
+            <hr style="margin: 28px 0; border: 0; border-top: 1px solid #e5e7eb;">
+            <h2>DeepSeek AI 助手</h2>
+            <p>试试输入“查看我的任务”或“创建一个学习 Python 的任务”。</p>
+            <div id="chat-messages" aria-live="polite" style="background:#f8fafc; border-radius:8px; padding:12px; min-height:80px; white-space:pre-wrap;"></div>
+            <form id="chat-form" style="margin-top:12px;">
+                <textarea id="chat-input" rows="3" maxlength="2000" placeholder="输入你想让 AI 助手做什么……" required style="box-sizing:border-box; width:100%; padding:10px; font:inherit; border:1px solid #cbd5e1; border-radius:6px;"></textarea>
+                <button id="chat-send" type="submit" style="margin-top:8px;">发送给 AI</button>
+            </form>
+            <p id="chat-status" role="status"></p>
         </div>
         <script>
             const form = document.getElementById("task-form");
             const input = document.getElementById("task-input");
             const list = document.getElementById("tasks");
             const status = document.getElementById("status");
+            const chatForm = document.getElementById("chat-form");
+            const chatInput = document.getElementById("chat-input");
+            const chatMessages = document.getElementById("chat-messages");
+            const chatStatus = document.getElementById("chat-status");
+            const chatSend = document.getElementById("chat-send");
+
+            function addChatMessage(role, text) {
+                const line = document.createElement("p");
+                line.style.margin = "8px 0";
+                const prefix = document.createElement("strong");
+                prefix.textContent = role + "：";
+                const content = document.createElement("span");
+                content.textContent = text;
+                line.append(prefix, content);
+                chatMessages.appendChild(line);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
 
             async function loadTasks() {
                 const response = await fetch("/api/tasks");
@@ -129,13 +156,42 @@ def home():
                 }
             });
 
+            chatForm.addEventListener("submit", async event => {
+                event.preventDefault();
+                const message = chatInput.value.trim();
+                if (!message) return;
+
+                addChatMessage("你", message);
+                chatInput.value = "";
+                chatSend.disabled = true;
+                chatStatus.textContent = "DeepSeek 正在处理……";
+
+                try {
+                    const response = await fetch("/api/agent/chat", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({message})
+                    });
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw new Error(data.detail || "请求失败，请稍后重试。");
+                    }
+                    addChatMessage("OpenFlow AI", data.reply || "AI 没有返回文本回复。");
+                    chatStatus.textContent = "完成";
+                    await loadTasks();
+                } catch (error) {
+                    chatStatus.textContent = "请求失败：" + error.message;
+                } finally {
+                    chatSend.disabled = false;
+                    chatInput.focus();
+                }
+            });
+
             loadTasks();
         </script>
     </body>
     </html>
     """
-
-from pydantic import BaseModel
 
 
 class SummaryRequest(BaseModel):
@@ -150,6 +206,33 @@ def summarize(request: SummaryRequest):
     )
 
     return result
+
+class AgentChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/agent/chat")
+def agent_chat(request: AgentChatRequest):
+    message = request.message.strip()
+    if not message:
+        raise HTTPException(
+            status_code=400,
+            detail="Message cannot be empty.",
+        )
+
+    try:
+        # Import lazily so the rest of the app can still start if the
+        # DeepSeek API configuration needs to be fixed.
+        from app.agent import run_agent
+        reply = run_agent(message)
+        return {"reply": reply}
+    except Exception:
+        # Avoid exposing API keys, provider details, or internal traces.
+        raise HTTPException(
+            status_code=502,
+            detail="DeepSeek Agent 请求失败，请检查 API 配置并查看终端日志。",
+        )
+
 
 @app.get("/api/health")
 def health():
