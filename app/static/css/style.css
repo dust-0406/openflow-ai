@@ -1,0 +1,252 @@
+ body {
+                font-family: Arial, sans-serif;
+                max-width: 700px;
+                margin: 60px auto;
+                padding: 20px;
+                background: #f4f6f8;
+                color: #222;
+            }
+            .card {
+                background: white;
+                padding: 24px;
+                border-radius: 12px;
+                box-shadow: 0 4px 16px #0001;
+            }
+            input, button {
+                padding: 10px;
+                font-size: 15px;
+            }
+            input { width: 65%; }
+            button {
+                cursor: pointer;
+                background: #2563eb;
+                color: white;
+                border: 0;
+                border-radius: 5px;
+            }
+            li { margin: 12px 0; }
+            .done { text-decoration: line-through; color: gray; }
+
+/* ====================================================================
+   OpenFlow AI · 聊天渲染样式（新增）
+   --------------------------------------------------------------------
+   全部选择器带 .of- 前缀或 #chat-messages.of-chat，只影响聊天区，
+   原有 .done / li / button 规则仍在给上面的任务管理器使用。
+   ==================================================================== */
+
+/* ---------- 聊天容器 ---------- */
+#chat-messages.of-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 120px;
+    padding: 4px 0;
+    /* 关键：覆盖原来的 white-space: pre-wrap，改由 HTML 结构控制换行 */
+    white-space: normal;
+}
+
+/* ---------- 消息行 ---------- */
+.of-msg {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+}
+
+.of-msg.user {
+    flex-direction: row-reverse;
+}
+
+.of-avatar {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    user-select: none;
+}
+
+.of-msg.user .of-avatar { background: #2563eb; color: #fff; }
+.of-msg.ai   .of-avatar { background: #e2e8f0; color: #334155; }
+
+/* ---------- 气泡 ---------- */
+.of-bubble {
+    max-width: calc(100% - 46px);
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.68;
+    overflow-wrap: anywhere;
+}
+
+.of-msg.user .of-bubble {
+    background: #2563eb;
+    color: #fff;
+    border-top-right-radius: 4px;
+}
+
+.of-msg.ai .of-bubble {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-top-left-radius: 4px;
+}
+
+/* 含任务卡片的气泡要占满可用宽度，否则 flex 会把它压成一条窄柱 */
+.of-bubble.has-card {
+    flex: 1 1 auto;
+    max-width: calc(100% - 46px);
+}
+
+/* ---------- 气泡内的 Markdown ---------- */
+.of-bubble p { margin: 0 0 7px; }
+.of-bubble p:last-child { margin-bottom: 0; }
+
+.of-bubble ul {
+    margin: 7px 0;
+    padding-left: 19px;
+}
+
+/* 覆盖全局 li { margin: 12px 0 } */
+.of-bubble li {
+    margin: 3px 0;
+    list-style: disc;
+}
+
+.of-bubble strong { font-weight: 600; }
+
+.of-bubble code {
+    background: #eef2f7;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+/* ---------- 任务卡片 ---------- */
+.of-task-card {
+    margin-top: 2px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+    font-size: 13.5px;
+}
+
+.of-task-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 600;
+    font-size: 13px;
+    color: #334155;
+}
+
+.of-pill {
+    font-weight: 500;
+    font-size: 11.5px;
+    color: #475569;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+.of-task-group { padding: 8px 12px 10px; }
+.of-task-group + .of-task-group { border-top: 1px dashed #e2e8f0; }
+
+.of-task-group-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .4px;
+    color: #64748b;
+    margin: 2px 0 6px;
+}
+
+.of-count {
+    font-weight: 600;
+    font-size: 11px;
+    color: #475569;
+    background: #eef2f7;
+    border-radius: 999px;
+    padding: 0 6px;
+    line-height: 17px;
+}
+
+.of-task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* 覆盖全局 li { margin: 12px 0 } */
+.of-task-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 0;
+    padding: 4px 0;
+    line-height: 1.5;
+}
+
+.of-idx {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    display: grid;
+    place-items: center;
+    border-radius: 5px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.of-title {
+    flex: 1 1 auto;
+    overflow-wrap: anywhere;
+}
+
+.of-task-list li.is-done .of-title {
+    color: #94a3b8;
+    text-decoration: line-through;
+}
+
+.of-task-list li.is-done .of-idx {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+
+.of-empty {
+    padding: 10px 12px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.of-task-foot {
+    padding: 7px 12px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 11.5px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.of-task-foot b {
+    color: #334155;
+    font-weight: 600;
+}
+
+/* ---------- 窄屏适配 ---------- */
+@media (max-width: 520px) {
+    .of-bubble { max-width: calc(100% - 38px); font-size: 13.5px; }
+    .of-avatar { flex-basis: 24px; width: 24px; height: 24px; font-size: 10.5px; }
+}

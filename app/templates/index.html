@@ -1,0 +1,63 @@
+ <!DOCTYPE html>
+    <html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>OpenFlow AI</title>
+        <link rel="stylesheet" href="/static/css/style.css">
+        <script src="/static/js/chat-render.js" defer></script>
+        <script src="/static/js/app.js" defer></script>
+    </head>
+    <body>
+        <div class="card">
+            <h1>OpenFlow AI 🚀</h1>
+            <p>你的开源 AI 自动化平台，从这里开始。</p>
+            <h2>任务管理器</h2>
+            <form id="task-form">
+                <input id="task-input" placeholder="输入一个任务..." required>
+                <button type="submit">添加</button>
+            </form>
+            <ul id="tasks"></ul>
+            <p id="status"></p>
+
+            <hr style="margin: 28px 0; border: 0; border-top: 1px solid #e5e7eb;">
+            <h2>DeepSeek AI 助手</h2>
+            <p>试试输入“查看我的任务”或“创建一个学习 Python 的任务”。</p>
+            <div id="chat-messages" class="of-chat" aria-live="polite"></div>
+            <form id="chat-form" style="margin-top:12px;">
+                <textarea id="chat-input" rows="3" maxlength="2000" placeholder="输入你想让 AI 助手做什么……" required style="box-sizing:border-box; width:100%; padding:10px; font:inherit; border:1px solid #cbd5e1; border-radius:6px;"></textarea>
+                <button id="chat-send" type="submit" style="margin-top:8px;">发送给 AI</button>
+            </form>
+            <p id="chat-status" role="status"></p>
+            <hr style="margin: 28px 0; border: 0; border-top: 1px solid #e5e7eb;">
+
+<h2>AI 自动工作流</h2>
+<p>用自然语言描述任务，让 DeepSeek 自动规划并执行工作流。</p>
+
+<form id="workflow-form" style="margin-top: 12px;">
+    <textarea
+        id="workflow-input"
+        rows="3"
+        maxlength="2000"
+        placeholder="例如：查询所有任务，并统计已完成和未完成的数量"
+        required
+        style="box-sizing: border-box; width: 100%; padding: 10px; font: inherit; border: 1px solid #cbd5e1; border-radius: 6px;"
+    ></textarea>
+
+    <button
+        id="workflow-run"
+        type="submit"
+        style="margin-top: 8px;"
+    >执行工作流</button>
+</form>
+
+<p id="workflow-status" role="status"></p>
+
+<h3>AI 规划与执行结果</h3>
+<pre
+    id="workflow-result"
+    style="white-space: pre-wrap; overflow-wrap: anywhere; background: #f8fafc; padding: 12px; border-radius: 8px; min-height: 60px;"
+></pre>
+        </div>
+    </body>
+    </html>

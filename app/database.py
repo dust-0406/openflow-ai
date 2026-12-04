@@ -1,16 +1,22 @@
 
 import sqlite3
 from pathlib import Path
+from contextlib import contextmanager
+
 
 # Store the database in the project root directory.
 DB_PATH = Path(__file__).resolve().parent.parent / "openflow.db"
 
-
+@contextmanager
 def get_connection():
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
-    return connection
 
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 def init_db():
     with get_connection() as connection:
