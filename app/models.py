@@ -6,6 +6,10 @@ class TaskInput(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
 
+class TaskStatusInput(BaseModel):
+    done: bool
+
+
 class SummaryRequest(BaseModel):
     text: str = Field(min_length=1, max_length=10000)
 

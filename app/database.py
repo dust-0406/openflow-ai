@@ -45,7 +45,35 @@ def get_all_tasks():
     ]
 
 
+class DuplicateTaskError(Exception):
+    def __init__(self, task_id):
+        super().__init__("duplicate task title")
+        self.task_id = task_id
+
+
+def normalize_title(title: str) -> str:
+    return " ".join(str(title).split()).casefold()
+
+
+def find_task_id_by_title(title: str):
+    key = normalize_title(title)
+
+    with get_connection() as connection:
+        rows = connection.execute("SELECT id, title FROM tasks").fetchall()
+
+    for row in rows:
+        if normalize_title(row["title"]) == key:
+            return row["id"]
+
+    return None
+
+
 def add_task(title: str):
+    existing_id = find_task_id_by_title(title)
+
+    if existing_id is not None:
+        raise DuplicateTaskError(existing_id)
+
     with get_connection() as connection:
         cursor = connection.execute(
             "INSERT INTO tasks (title) VALUES (?)",
@@ -65,7 +93,7 @@ def add_task(title: str):
     }
 
 
-def toggle_task(task_id: int):
+def set_task_done(task_id: int, done: bool):
     with get_connection() as connection:
         row = connection.execute(
             "SELECT id, title, done FROM tasks WHERE id = ?",
@@ -75,7 +103,7 @@ def toggle_task(task_id: int):
         if row is None:
             return None
 
-        new_done = 0 if row["done"] else 1
+        new_done = 1 if done else 0
 
         connection.execute(
             "UPDATE tasks SET done = ? WHERE id = ?",

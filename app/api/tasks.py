@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, HTTPException
-from app.models import TaskInput
+from app.models import TaskInput, TaskStatusInput
 from app import database
 
 
@@ -21,12 +21,21 @@ def create_task(task: TaskInput):
             detail="Task title cannot be empty",
         )
 
-    return database.add_task(title)
+    try:
+        return database.add_task(title)
+    except database.DuplicateTaskError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "已存在同名任务",
+                "task_id": exc.task_id,
+            },
+        )
 
 
-@router.patch("/api/tasks/{task_id}")
-def update_task(task_id: int):
-    task = database.toggle_task(task_id)
+@router.put("/api/tasks/{task_id}")
+def update_task(task_id: int, payload: TaskStatusInput):
+    task = database.set_task_done(task_id, payload.done)
 
     if task is None:
         raise HTTPException(

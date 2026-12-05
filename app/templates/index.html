@@ -1,63 +1,115 @@
- <!DOCTYPE html>
-    <html lang="zh-CN">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>OpenFlow AI</title>
-        <link rel="stylesheet" href="/static/css/style.css">
-        <script src="/static/js/chat-render.js" defer></script>
-        <script src="/static/js/app.js" defer></script>
-    </head>
-    <body>
-        <div class="card">
-            <h1>OpenFlow AI 🚀</h1>
-            <p>你的开源 AI 自动化平台，从这里开始。</p>
-            <h2>任务管理器</h2>
-            <form id="task-form">
-                <input id="task-input" placeholder="输入一个任务..." required>
-                <button type="submit">添加</button>
-            </form>
-            <ul id="tasks"></ul>
-            <p id="status"></p>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFlow AI · 工作台</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 21V11h4.4c2.2 0 3.6 1.2 3.6 3.2 0 2-1.4 3.2-3.6 3.2h-2V21H9zm2.4-5.6h1.9c.9 0 1.4-.4 1.4-1.2s-.5-1.2-1.4-1.2h-1.9v2.4z' fill='%23fff'/%3E%3Ccircle cx='21.5' cy='12.5' r='1.6' fill='%23fff'/%3E%3C/svg%3E">
+</head>
+<body>
 
-            <hr style="margin: 28px 0; border: 0; border-top: 1px solid #e5e7eb;">
-            <h2>DeepSeek AI 助手</h2>
-            <p>试试输入“查看我的任务”或“创建一个学习 Python 的任务”。</p>
-            <div id="chat-messages" class="of-chat" aria-live="polite"></div>
-            <form id="chat-form" style="margin-top:12px;">
-                <textarea id="chat-input" rows="3" maxlength="2000" placeholder="输入你想让 AI 助手做什么……" required style="box-sizing:border-box; width:100%; padding:10px; font:inherit; border:1px solid #cbd5e1; border-radius:6px;"></textarea>
-                <button id="chat-send" type="submit" style="margin-top:8px;">发送给 AI</button>
-            </form>
-            <p id="chat-status" role="status"></p>
-            <hr style="margin: 28px 0; border: 0; border-top: 1px solid #e5e7eb;">
+<div class="app">
 
-<h2>AI 自动工作流</h2>
-<p>用自然语言描述任务，让 DeepSeek 自动规划并执行工作流。</p>
+    <!-- ===== 顶栏 ===== -->
+    <header class="topbar">
+        <button class="icon-btn side-toggle" id="sideToggle" type="button" aria-label="展开任务面板">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+        </button>
 
-<form id="workflow-form" style="margin-top: 12px;">
-    <textarea
-        id="workflow-input"
-        rows="3"
-        maxlength="2000"
-        placeholder="例如：查询所有任务，并统计已完成和未完成的数量"
-        required
-        style="box-sizing: border-box; width: 100%; padding: 10px; font: inherit; border: 1px solid #cbd5e1; border-radius: 6px;"
-    ></textarea>
-
-    <button
-        id="workflow-run"
-        type="submit"
-        style="margin-top: 8px;"
-    >执行工作流</button>
-</form>
-
-<p id="workflow-status" role="status"></p>
-
-<h3>AI 规划与执行结果</h3>
-<pre
-    id="workflow-result"
-    style="white-space: pre-wrap; overflow-wrap: anywhere; background: #f8fafc; padding: 12px; border-radius: 8px; min-height: 60px;"
-></pre>
+        <div class="brand">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="8" fill="#2563eb"/>
+                <path d="M9 21V11h4.4c2.2 0 3.6 1.2 3.6 3.2 0 2-1.4 3.2-3.6 3.2h-2V21H9zm2.4-5.6h1.9c.9 0 1.4-.4 1.4-1.2s-.5-1.2-1.4-1.2h-1.9v2.4z" fill="#fff"/>
+                <circle cx="21.5" cy="12.5" r="1.6" fill="#fff"/>
+            </svg>
+            <span class="name">OpenFlow <em>AI 工作台</em></span>
         </div>
-    </body>
-    </html>
+
+        <div class="seg" role="tablist" aria-label="运行模式">
+            <button role="tab" type="button" id="tab-chat" aria-selected="true">对话</button>
+            <button role="tab" type="button" id="tab-flow" aria-selected="false">工作流</button>
+        </div>
+
+        <div class="topbar-right">
+            <span class="status"><span class="dot"></span>deepseek-chat</span>
+            <button class="ghost" type="button" id="clearBtn">清空对话</button>
+        </div>
+    </header>
+
+    <!-- ===== 左侧任务栏 ===== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="side-head">
+            <h2>任务</h2>
+            <span class="count" id="totalCount">0</span>
+            <button class="icon-btn" id="addBtn" type="button" aria-label="新建任务" title="新建任务">+</button>
+        </div>
+
+        <div class="side-search">
+            <input id="taskSearch" type="search" placeholder="搜索任务" autocomplete="off" aria-label="搜索任务">
+        </div>
+
+        <div class="quick-add" id="quickAdd" hidden>
+            <input id="newTaskInput" placeholder="任务标题，回车创建" maxlength="200">
+        </div>
+
+        <div class="group">
+            <div class="group-title">待完成 <span id="todoCount">0</span></div>
+            <ul class="task-list" id="todoList"></ul>
+        </div>
+
+        <div class="group">
+            <div class="group-title">已完成 <span id="doneCount">0</span></div>
+            <ul class="task-list" id="doneList"></ul>
+        </div>
+
+        <div class="side-foot">
+            勾选即标记完成
+            <br><span id="sideStatus">正在读取…</span>
+        </div>
+    </aside>
+
+    <div class="side-scrim" id="sideScrim"></div>
+
+    <!-- ===== 主对话区 ===== -->
+    <main class="main">
+        <div class="thread" id="thread" aria-live="polite"></div>
+
+        <form class="composer" id="composer">
+            <div class="composer-inner">
+                <div class="box">
+                    <label for="input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">给 AI 的指令</label>
+                    <textarea id="input" rows="1" maxlength="2000" placeholder="告诉我你想做什么，我来帮你执行"></textarea>
+                    <div class="box-bar">
+                        <button type="button" class="mode-hint" id="modeHint"
+                                title="点击切换 对话 / 工作流">
+                            <span class="pip"></span>对话模式
+                        </button>
+                        <span class="kbd-hint"><kbd>Enter</kbd> 发送 <kbd>Shift</kbd>+<kbd>Enter</kbd> 换行</span>
+                        <button type="submit" class="send" id="sendBtn" disabled aria-label="发送">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 19V5M5 12l7-7 7 7"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <p class="foot-note">AI 只处理任务相关的请求，不会执行其他操作</p>
+            </div>
+        </form>
+    </main>
+
+</div>
+
+<div class="toast" id="toast" role="status">
+    <span id="toastText"></span>
+    <button type="button" class="toast-act" id="toastAction" hidden>撤销</button>
+</div>
+
+<script src="/static/js/chat-render.js" defer></script>
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>

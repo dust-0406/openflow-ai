@@ -1,145 +1,139 @@
-/*
- * OpenFlow AI · 聊天渲染器
- * ------------------------------------------------------------------
- * 作用：
- *   1. 把模型返回的 Markdown（**加粗** / `代码` / - 列表）安全地渲染成 HTML
- *   2. 把任务列表渲染成卡片，数量与分组由前端根据数据计算，不依赖模型
- *
- * 依赖：无（不引任何 CDN，纯原生 JS）
- * 安全：所有文本先 escapeHtml 再拼接，模型输出不可能注入脚本
- *
- * 放置位置：app/static/js/chat-render.js
- * 引入方式：在 index.html 的 app.js 之前加
- *          <script src="/static/js/chat-render.js" defer></script>
- */
-(function () {
-    "use strict";
+/* 渲染工具：Markdown 轻量解析、消息、卡片、toast */
+window.Render = (function () {
+  "use strict";
 
-    /* ---------------- 基础转义 ---------------- */
-    function escapeHtml(text) {
-        return String(text)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;");
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
+  const AI_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#2563eb"/><path d="M9 21V11h4.4c2.2 0 3.6 1.2 3.6 3.2 0 2-1.4 3.2-3.6 3.2h-2V21H9zm2.4-5.6h1.9c.9 0 1.4-.4 1.4-1.2s-.5-1.2-1.4-1.2h-1.9v2.4z" fill="#fff"/><circle cx="21.5" cy="12.5" r="1.6" fill="#fff"/></svg>';
+  const OK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /* 轻量 Markdown：加粗、行内代码、无序列表、换行分段 */
+  function parseMarkdown(text) {
+    if (!text) return "";
+    let lines = text.split(/\r?\n/);
+    let html = "";
+    let inList = false;
+
+    function inline(s) {
+      return esc(s)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
     }
 
-    /* ---------------- 行内标记：加粗、行内代码 ---------------- */
-    function renderInline(text) {
-        return escapeHtml(text)
-            .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-            .replace(/`(.+?)`/g, "<code>$1</code>");
+    for (let line of lines) {
+      let trimmed = line.trim();
+      if (/^[-*]\s+/.test(trimmed)) {
+        if (!inList) { html += "<ul>"; inList = true; }
+        html += "<li>" + inline(trimmed.replace(/^[-*]\s+/, "")) + "</li>";
+      } else {
+        if (inList) { html += "</ul>"; inList = false; }
+        if (trimmed === "") { html += "<p></p>"; }
+        else { html += "<p>" + inline(trimmed) + "</p>"; }
+      }
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+
+  /* 任务卡片 */
+  function taskCard(tasks) {
+    if (!tasks || !tasks.length) {
+      return '<div class="card"><div class="card-body" style="color:var(--muted)">当前还没有任何任务。</div></div>';
+    }
+    const done = tasks.filter(t => t.done);
+    const todo = tasks.filter(t => !t.done);
+
+    function group(name, items) {
+      if (!items.length) return "";
+      const rows = items.map((t, i) =>
+        `<div class="row${t.done ? " is-done" : ""}">
+          <span class="idx">${i + 1}</span>
+          <span class="t">${esc(t.title)}</span>
+        </div>`
+      ).join("");
+      return `<div class="card-body">
+        <div class="group-title" style="padding-left:0">${name} <span>${items.length}</span></div>
+        ${rows}
+      </div>`;
     }
 
-    /* ---------------- 极简 Markdown ---------------- */
-    function renderMarkdown(text) {
-        var lines = String(text).split(/\r?\n/);
-        var html = "";
-        var list = [];
+    return `<div class="card">
+      <div class="card-head"><span>任务清单</span><span class="meta">${tasks.length} 项</span></div>
+      ${group("待完成", todo)}
+      ${group("已完成", done)}
+      <div class="card-foot">${todo.length} 项待办 · ${done.length} 项已完成
+        <span class="auto">数量由程序计算</span></div>
+    </div>`;
+  }
 
-        function flushList() {
-            if (!list.length) return;
-            html += "<ul>" + list.map(function (item) {
-                return "<li>" + renderInline(item) + "</li>";
-            }).join("") + "</ul>";
-            list = [];
-        }
+  /* 工作流步骤卡片 */
+  function flowCard(steps, summary) {
+    const items = (steps || []).map(s =>
+      `<li class="step ok">
+        <span class="bullet">${OK_SVG}</span>
+        <span class="s-main">
+          <span class="s-name"><code>${esc(s.name || s.action || "step")}</code></span>
+          <span class="s-desc">${esc(s.desc || s.description || "")}</span>
+        </span>
+      </li>`
+    ).join("");
 
-        lines.forEach(function (raw) {
-            var line = raw.trim();
-            if (!line) { flushList(); return; }
+    return `<div class="card">
+      <div class="card-head"><span>执行计划</span><span class="meta">${(steps || []).length} 步</span></div>
+      <div class="card-body">
+        <ul class="flow-steps">${items}</ul>
+        <div class="row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:9px">
+          <span class="t"><strong>${esc(summary || "")}</strong></span>
+        </div>
+      </div>
+      <div class="card-foot">参数已校验<span class="auto">执行完成</span></div>
+    </div>`;
+  }
 
-            var bullet = line.match(/^[-*]\s+(.*)$/);
-            if (bullet) { list.push(bullet[1]); return; }
+  /* 创建用户消息 */
+  function userMessage(text) {
+    const el = document.createElement("div");
+    el.className = "msg user";
+    el.innerHTML = `<div class="body"><div class="bubble">${esc(text)}</div></div>`;
+    return el;
+  }
 
-            flushList();
+  /* 创建 AI 消息 */
+  function aiMessage(html) {
+    const el = document.createElement("div");
+    el.className = "msg ai";
+    el.innerHTML = `<div class="avatar">${AI_SVG}</div><div class="body"><div class="text">${html}</div></div>`;
+    return el;
+  }
 
-            var heading = line.match(/^#{1,6}\s+(.*)$/);
-            if (heading) {
-                html += "<p><strong>" + renderInline(heading[1]) + "</strong></p>";
-                return;
-            }
+  /* 打字态 */
+  function typingElement() {
+    const el = document.createElement("div");
+    el.className = "msg ai";
+    el.id = "typing-indicator";
+    el.innerHTML = `<div class="avatar">${AI_SVG}</div><div class="body"><div class="typing"><i></i><i></i><i></i></div></div>`;
+    return el;
+  }
 
-            html += "<p>" + renderInline(line) + "</p>";
-        });
+  /* toast 提示 */
+  let toastTimer;
+  function toast(text) {
+    let el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+  }
 
-        flushList();
-        return html;
-    }
-
-    /* ---------------- 任务卡片 ---------------- */
-    function renderTaskCard(tasks) {
-        tasks = Array.isArray(tasks) ? tasks : [];
-
-        var done = tasks.filter(function (t) { return t.done; });
-        var todo = tasks.filter(function (t) { return !t.done; });
-
-        if (!tasks.length) {
-            return '<div class="of-task-card">'
-                 + '<div class="of-empty">当前还没有任何任务。</div>'
-                 + '</div>';
-        }
-
-        function group(title, items) {
-            if (!items.length) return "";
-            var rows = items.map(function (task, index) {
-                return '<li class="' + (task.done ? "is-done" : "") + '">'
-                     + '<span class="of-idx">' + (index + 1) + '</span>'
-                     + '<span class="of-title">' + escapeHtml(task.title) + '</span>'
-                     + '</li>';
-            }).join("");
-
-            return '<div class="of-task-group">'
-                 + '<div class="of-task-group-title">' + title
-                 + '<span class="of-count">' + items.length + '</span></div>'
-                 + '<ul class="of-task-list">' + rows + '</ul>'
-                 + '</div>';
-        }
-
-        return '<div class="of-task-card">'
-             + '<div class="of-task-head"><span>任务清单</span>'
-             + '<span class="of-pill">共 ' + tasks.length + ' 项</span></div>'
-             + group("待完成", todo)
-             + group("已完成", done)
-             + '<div class="of-task-foot">'
-             + '<b>' + todo.length + '</b> 项待办 · <b>' + done.length + '</b> 项已完成'
-             + '</div>'
-             + '</div>';
-    }
-
-    /* ---------------- 追加一条消息 ---------------- */
-    /*
-     * @param container 消息容器元素
-     * @param role      "user" 或 "ai"
-     * @param payload   { text?: string, tasks?: Array }
-     */
-    function appendMessage(container, role, payload) {
-        payload = payload || {};
-
-        var row = document.createElement("div");
-        row.className = "of-msg " + (role === "user" ? "user" : "ai");
-
-        var avatar = document.createElement("div");
-        avatar.className = "of-avatar";
-        avatar.textContent = role === "user" ? "你" : "AI";
-
-        var bubble = document.createElement("div");
-        bubble.className = "of-bubble" + (payload.tasks ? " has-card" : "");
-
-        var html = "";
-        if (payload.text) html += renderMarkdown(payload.text);
-        if (payload.tasks) html += renderTaskCard(payload.tasks);
-
-        bubble.innerHTML = html;
-        row.append(avatar, bubble);
-        container.appendChild(row);
-        container.scrollTop = container.scrollHeight;
-    }
-
-    window.ChatRender = {
-        escapeHtml: escapeHtml,
-        renderMarkdown: renderMarkdown,
-        renderTaskCard: renderTaskCard,
-        appendMessage: appendMessage
-    };
+  return {
+    esc, parseMarkdown, taskCard, flowCard,
+    userMessage, aiMessage, typingElement, toast,
+    CHECK_SVG, TRASH_SVG
+  };
 })();

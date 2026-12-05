@@ -58,7 +58,10 @@ def create_task(title: str):
     if len(title) > 200:
         raise ValueError("任务标题不能超过200个字符")
 
-    return database.add_task(title)
+    try:
+        return database.add_task(title)
+    except database.DuplicateTaskError:
+        raise ValueError("已存在同名任务，请更换标题")
 
 
 # 4. 统一工具执行入口
